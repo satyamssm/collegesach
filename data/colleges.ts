@@ -6,6 +6,7 @@ export type InstitutionType = "Private University" | "Private College";
 
 export type DataConfidence =
   | "Sample Placeholder"
+  | "Needs Official Check"
   | "Partially Verified"
   | "Officially Verified";
 

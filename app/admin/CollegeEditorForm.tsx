@@ -33,6 +33,7 @@ const INSTITUTION_TYPES: InstitutionType[] = [
 
 const CONFIDENCE_OPTIONS: DataConfidence[] = [
   "Sample Placeholder",
+  "Needs Official Check",
   "Partially Verified",
   "Officially Verified",
 ];

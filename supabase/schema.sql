@@ -15,8 +15,8 @@ create table if not exists public.universities (
   source_type text not null default 'Official Disclosure',
   reality_check_summary text not null default '',
   data_confidence text not null default 'Sample Placeholder'
-    check (data_confidence in ('Sample Placeholder', 'Partially Verified', 'Officially Verified')),
-  last_verified_at timestamptz not null default now(),
+    check (data_confidence in ('Sample Placeholder', 'Needs Official Check', 'Partially Verified', 'Officially Verified')),
+  last_verified_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -35,11 +35,11 @@ create table if not exists public.university_programs (
   id uuid primary key default gen_random_uuid(),
   university_id uuid not null references public.universities(id) on delete cascade,
   program_id uuid not null references public.programs(id) on delete cascade,
-  tuition_annual integer not null default 0 check (tuition_annual >= 0),
-  hostel_annual integer not null default 0 check (hostel_annual >= 0),
-  mess_annual integer not null default 0 check (mess_annual >= 0),
-  transport_annual integer not null default 0 check (transport_annual >= 0),
-  one_time_charges integer not null default 0 check (one_time_charges >= 0),
+  tuition_annual integer check (tuition_annual is null or tuition_annual >= 0),
+  hostel_annual integer check (hostel_annual is null or hostel_annual >= 0),
+  mess_annual integer check (mess_annual is null or mess_annual >= 0),
+  transport_annual integer check (transport_annual is null or transport_annual >= 0),
+  one_time_charges integer check (one_time_charges is null or one_time_charges >= 0),
   eligibility text not null default '',
   reporting_year text not null default '',
   median_ctc numeric(6, 2),
@@ -48,7 +48,7 @@ create table if not exists public.university_programs (
   placement_rate numeric(5, 2),
   denominator_note text not null default '',
   source_url text not null default '',
-  verified_at timestamptz not null default now(),
+  verified_at timestamptz,
   unique (university_id, program_id)
 );
 
@@ -57,9 +57,10 @@ create table if not exists public.scholarships (
   id uuid primary key default gen_random_uuid(),
   university_id uuid not null references public.universities(id) on delete cascade,
   name text not null,
-  max_waiver_pct integer not null default 0 check (max_waiver_pct between 0 and 100),
+  max_waiver_pct integer check (max_waiver_pct is null or (max_waiver_pct between 0 and 100)),
   conditions text not null default '',
-  source_url text not null default ''
+  source_url text not null default '',
+  unique (university_id, name)
 );
 
 -- 5. Consent-First Student Enquiries

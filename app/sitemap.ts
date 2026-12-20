@@ -35,12 +35,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const colleges = await fetchAllColleges();
-  const collegeRoutes: MetadataRoute.Sitemap = colleges.map((college) => ({
-    url: `${SITE_URL}/colleges/${college.slug}`,
-    lastModified: new Date(college.lastVerifiedDate),
-    changeFrequency: "monthly",
-    priority: 0.7,
-  }));
+  const collegeRoutes: MetadataRoute.Sitemap = colleges.map((college) => {
+    const parsedTime = Date.parse(college.lastVerifiedDate);
+    return {
+      url: `${SITE_URL}/colleges/${college.slug}`,
+      ...(Number.isNaN(parsedTime)
+        ? {}
+        : { lastModified: new Date(parsedTime) }),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    };
+  });
 
   return [...staticRoutes, ...collegeRoutes];
 }

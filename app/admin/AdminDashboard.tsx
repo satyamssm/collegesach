@@ -36,6 +36,9 @@ function confidenceBadgeClass(confidence: DataConfidence): string {
   if (confidence === "Partially Verified") {
     return "border-teal-200 bg-teal-50 text-teal-800";
   }
+  if (confidence === "Needs Official Check") {
+    return "border-orange-200 bg-orange-50 text-orange-800";
+  }
   return "border-amber-200 bg-amber-50 text-amber-800";
 }
 

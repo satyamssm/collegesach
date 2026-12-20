@@ -11,7 +11,7 @@ export interface UniversityRow {
   source_type?: string | null;
   reality_check_summary?: string | null;
   data_confidence: DataConfidence;
-  last_verified_at: string;
+  last_verified_at: string | null;
   created_at: string;
 }
 
@@ -27,11 +27,11 @@ export interface UniversityProgramRow {
   id: string;
   university_id: string;
   program_id: string;
-  tuition_annual: number;
-  hostel_annual: number;
-  mess_annual: number;
-  transport_annual: number;
-  one_time_charges: number;
+  tuition_annual: number | null;
+  hostel_annual: number | null;
+  mess_annual: number | null;
+  transport_annual: number | null;
+  one_time_charges: number | null;
   eligibility: string;
   reporting_year: string;
   median_ctc: number | null;
@@ -40,14 +40,14 @@ export interface UniversityProgramRow {
   placement_rate: number | null;
   denominator_note: string;
   source_url: string;
-  verified_at: string;
+  verified_at: string | null;
 }
 
 export interface ScholarshipRow {
   id: string;
   university_id: string;
   name: string;
-  max_waiver_pct: number;
+  max_waiver_pct: number | null;
   conditions: string;
   source_url: string;
 }

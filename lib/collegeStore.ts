@@ -36,6 +36,7 @@ const VALID_STATES = new Set<RegionState>([
 
 const VALID_CONFIDENCE = new Set<DataConfidence>([
   "Sample Placeholder",
+  "Needs Official Check",
   "Partially Verified",
   "Officially Verified",
 ]);
@@ -47,16 +48,20 @@ function mapCourseName(code: string): CourseName {
     return code as CourseName;
   }
   const lower = code.trim().toLowerCase();
-  if (lower === "mca") return "MCA";
-  if (lower === "bca") return "BCA";
-  if (lower === "b.tech" || lower === "btech") return "B.Tech";
-  if (lower === "mba") return "MBA";
+  if (lower.startsWith("mca")) return "MCA";
+  if (lower.startsWith("bca")) return "BCA";
+  if (lower.startsWith("b.tech") || lower.startsWith("btech")) return "B.Tech";
+  if (lower.startsWith("mba") || lower === "pgdm") return "MBA";
   return "B.Tech";
 }
 
 function mapRegionState(raw: string): RegionState {
   if (VALID_STATES.has(raw as RegionState)) {
     return raw as RegionState;
+  }
+  const lower = raw.trim().toLowerCase();
+  if (lower === "uttar pradesh" || lower === "delhi" || lower === "ncr") {
+    return "Delhi NCR";
   }
   return "Delhi NCR";
 }
@@ -120,7 +125,7 @@ function mapUniversityRowToCollege(row: UniversityJoinedRow): College {
 
   const lastVerifiedDate = row.last_verified_at
     ? row.last_verified_at.slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+    : "Pending";
 
   return {
     id: row.id,
