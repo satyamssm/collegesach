@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { normalizeCourseParam } from "@/data/colleges";
-import { getAllColleges } from "@/lib/collegeStore";
+import { fetchAllColleges } from "@/lib/collegeStore";
 import CompareColleges, { CompareCourseFilter } from "./CompareColleges";
 
 export const metadata: Metadata = {
@@ -38,10 +38,11 @@ export default async function ComparePage({
 
   const normalizedCourse = normalizeCourseParam(firstParam(params.course));
   const initialCourseFilter: CompareCourseFilter = normalizedCourse ?? "All";
+  const colleges = await fetchAllColleges();
 
   return (
     <CompareColleges
-      colleges={getAllColleges()}
+      colleges={colleges}
       initialSelectedSlugs={initialSelectedSlugs}
       initialCourseFilter={initialCourseFilter}
     />

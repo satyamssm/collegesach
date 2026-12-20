@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { normalizeCourseParam } from "@/data/colleges";
-import { getAllColleges } from "@/lib/collegeStore";
+import { fetchAllColleges } from "@/lib/collegeStore";
 import FeeCalculator from "./FeeCalculator";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default async function CalculatorPage({
   const rawCollege = firstParam(params.college).trim();
   const rawCourse = firstParam(params.course).trim();
 
-  const colleges = getAllColleges();
+  const colleges = await fetchAllColleges();
   const matchedCollege =
     colleges.find((c) => c.slug === rawCollege) ?? colleges[0];
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { normalizeCourseParam } from "@/data/colleges";
-import { getCollegeBySlug } from "@/lib/collegeStore";
+import { fetchCollegeBySlug } from "@/lib/collegeStore";
 import CollegeRealityCheck from "./CollegeRealityCheck";
 
 type PageParams = Promise<{ slug: string }>;
@@ -12,7 +12,7 @@ export async function generateMetadata({
   params: PageParams;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const college = getCollegeBySlug(slug);
+  const college = await fetchCollegeBySlug(slug);
 
   if (!college) {
     return {
@@ -34,7 +34,7 @@ export default async function CollegeProfilePage({
   searchParams: PageSearchParams;
 }) {
   const { slug } = await params;
-  const initialCollege = getCollegeBySlug(slug);
+  const initialCollege = await fetchCollegeBySlug(slug);
 
   const resolvedSearchParams = await searchParams;
   const rawCourse = Array.isArray(resolvedSearchParams.course)

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllColleges } from "@/lib/collegeStore";
+import { fetchAllColleges } from "@/lib/collegeStore";
 import CollegeDirectory, {
   CourseFilter,
   MaxCostFilter,
@@ -66,10 +66,11 @@ export default async function CollegesPage({
   const initialRegion = normalizeRegion(firstParam(params.region));
   const initialMaxCost = normalizeMaxCost(firstParam(params.maxCost));
   const initialSort = normalizeSort(firstParam(params.sort));
+  const colleges = await fetchAllColleges();
 
   return (
     <CollegeDirectory
-      colleges={getAllColleges()}
+      colleges={colleges}
       initialQuery={initialQuery}
       initialCourse={initialCourse}
       initialRegion={initialRegion}

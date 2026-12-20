@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
-import { SAMPLE_COLLEGES } from "@/data/colleges";
+import { fetchAllColleges } from "@/lib/collegeStore";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
   "https://collegesach.in";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/`,
@@ -34,14 +34,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  const collegeRoutes: MetadataRoute.Sitemap = SAMPLE_COLLEGES.map(
-    (college) => ({
-      url: `${SITE_URL}/colleges/${college.slug}`,
-      lastModified: new Date(college.lastVerifiedDate),
-      changeFrequency: "monthly",
-      priority: 0.7,
-    })
-  );
+  const colleges = await fetchAllColleges();
+  const collegeRoutes: MetadataRoute.Sitemap = colleges.map((college) => ({
+    url: `${SITE_URL}/colleges/${college.slug}`,
+    lastModified: new Date(college.lastVerifiedDate),
+    changeFrequency: "monthly",
+    priority: 0.7,
+  }));
 
   return [...staticRoutes, ...collegeRoutes];
 }

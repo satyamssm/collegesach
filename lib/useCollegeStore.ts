@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { College } from "@/data/colleges";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   COLLEGES_STORAGE_KEY,
   COLLEGES_UPDATED_EVENT,
+  fetchAllColleges,
+  fetchCollegeBySlug,
   getAllColleges,
   getCollegeBySlug,
 } from "./collegeStore";
@@ -13,8 +16,16 @@ export function useColleges(initialColleges: College[]): College[] {
   const [colleges, setColleges] = useState<College[]>(initialColleges);
 
   useEffect(() => {
+    let active = true;
+
     const sync = () => {
-      setColleges(getAllColleges());
+      if (isSupabaseConfigured()) {
+        void fetchAllColleges().then((remote) => {
+          if (active) setColleges(remote);
+        });
+      } else {
+        setColleges(getAllColleges());
+      }
     };
 
     sync();
@@ -28,6 +39,7 @@ export function useColleges(initialColleges: College[]): College[] {
     window.addEventListener(COLLEGES_UPDATED_EVENT, sync);
     window.addEventListener("storage", handleStorage);
     return () => {
+      active = false;
       window.removeEventListener(COLLEGES_UPDATED_EVENT, sync);
       window.removeEventListener("storage", handleStorage);
     };
@@ -44,9 +56,20 @@ export function useCollegeBySlug(
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     const sync = () => {
-      setCollege(getCollegeBySlug(slug));
-      setHydrated(true);
+      if (isSupabaseConfigured()) {
+        void fetchCollegeBySlug(slug).then((remote) => {
+          if (active) {
+            setCollege(remote);
+            setHydrated(true);
+          }
+        });
+      } else {
+        setCollege(getCollegeBySlug(slug));
+        setHydrated(true);
+      }
     };
 
     sync();
@@ -60,6 +83,7 @@ export function useCollegeBySlug(
     window.addEventListener(COLLEGES_UPDATED_EVENT, sync);
     window.addEventListener("storage", handleStorage);
     return () => {
+      active = false;
       window.removeEventListener(COLLEGES_UPDATED_EVENT, sync);
       window.removeEventListener("storage", handleStorage);
     };
