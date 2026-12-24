@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   College,
   DataConfidence,
@@ -9,6 +9,7 @@ import {
   formatVerifiedDate,
 } from "@/data/colleges";
 import {
+  COLLEGES_UPDATED_EVENT,
   deleteCollege,
   exportCollegesAsJSON,
   resetToDefaultSampleData,
@@ -24,13 +25,41 @@ import { useColleges } from "@/lib/useCollegeStore";
 import CollegeEditorForm from "./CollegeEditorForm";
 
 const ADMIN_SESSION_KEY = "collegesach_admin_unlocked";
+const ADMIN_PASSCODE_SESSION_KEY = "collegesach_admin_passcode";
 const EXPECTED_PASSCODE =
   process.env.NEXT_PUBLIC_ADMIN_PASSCODE || "collegesach2026";
 
-type AdminTab = "colleges" | "enquiries";
+type AdminTab = "colleges" | "enquiries" | "sync-queue";
+
+interface SyncQueueUniversityRef {
+  id: string;
+  slug: string;
+  name: string;
+  official_url: string;
+  data_confidence: string;
+}
+
+interface SyncQueueItem {
+  id: string;
+  university_id: string;
+  source_url: string;
+  fetched_hash: string;
+  proposed_payload: Record<string, unknown>;
+  diff_summary: string;
+  status: "pending" | "approved" | "rejected";
+  fetched_at: string;
+  reviewed_at: string | null;
+  universities?: SyncQueueUniversityRef | SyncQueueUniversityRef[] | null;
+}
+
+function getQueueUniversity(item: SyncQueueItem): SyncQueueUniversityRef | null {
+  if (!item.universities) return null;
+  if (Array.isArray(item.universities)) return item.universities[0] ?? null;
+  return item.universities;
+}
 
 function confidenceBadgeClass(confidence: DataConfidence): string {
-  if (confidence === "Officially Verified") {
+  if (confidence === "Officially Verified" || confidence === "Verified") {
     return "border-emerald-200 bg-emerald-50 text-emerald-800";
   }
   if (confidence === "Partially Verified") {
@@ -87,26 +116,68 @@ export default function AdminDashboard() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [enquiries, setEnquiries] = useState<CollegeEnquiry[]>([]);
+  const [adminPasscode, setAdminPasscode] = useState<string>("");
+  const [syncQueueConfigured, setSyncQueueConfigured] = useState<boolean>(true);
+  const [syncQueueItems, setSyncQueueItems] = useState<SyncQueueItem[]>([]);
+  const [syncQueueLoading, setSyncQueueLoading] = useState<boolean>(false);
+  const [syncQueueError, setSyncQueueError] = useState<string | null>(null);
+  const [processingQueueId, setProcessingQueueId] = useState<string | null>(null);
+
+  const loadSyncQueue = useCallback(async (passcode: string) => {
+    if (!passcode) return;
+    setSyncQueueLoading(true);
+    setSyncQueueError(null);
+    try {
+      const response = await fetch("/api/admin/sync-queue", {
+        headers: {
+          "x-admin-passcode": passcode,
+        },
+      });
+      const json = (await response.json()) as {
+        configured?: boolean;
+        items?: SyncQueueItem[];
+        error?: string;
+      };
+      if (!response.ok) {
+        setSyncQueueError(json.error || "Failed to load sync review queue.");
+        setSyncQueueLoading(false);
+        return;
+      }
+      setSyncQueueConfigured(Boolean(json.configured));
+      setSyncQueueItems(Array.isArray(json.items) ? json.items : []);
+    } catch {
+      setSyncQueueError("Network error while loading sync review queue.");
+    } finally {
+      setSyncQueueLoading(false);
+    }
+  }, []);
 
   // Check sessionStorage on mount
   useEffect(() => {
     try {
       const unlocked =
         window.sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
+      const storedPasscode =
+        window.sessionStorage.getItem(ADMIN_PASSCODE_SESSION_KEY) ||
+        (unlocked ? EXPECTED_PASSCODE : "");
       setIsUnlocked(unlocked);
+      setAdminPasscode(storedPasscode);
     } catch {
       setIsUnlocked(false);
     }
     setAuthChecked(true);
   }, []);
 
-  // Load enquiries on mount & keep synced across tabs
+  // Load enquiries & sync queue on unlock
   useEffect(() => {
     if (!isUnlocked) return;
     const syncEnquiries = () => {
       setEnquiries(readStoredEnquiries());
     };
     syncEnquiries();
+    if (adminPasscode) {
+      void loadSyncQueue(adminPasscode);
+    }
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === ENQUIRIES_STORAGE_KEY) {
@@ -115,14 +186,17 @@ export default function AdminDashboard() {
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, [isUnlocked]);
+  }, [isUnlocked, adminPasscode, loadSyncQueue]);
 
   function handleUnlockSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthError(null);
 
-    if (passcodeInput.trim() === EXPECTED_PASSCODE) {
+    const entered = passcodeInput.trim();
+    if (entered === EXPECTED_PASSCODE) {
       window.sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
+      window.sessionStorage.setItem(ADMIN_PASSCODE_SESSION_KEY, entered);
+      setAdminPasscode(entered);
       setIsUnlocked(true);
       setPasscodeInput("");
     } else {
@@ -132,10 +206,61 @@ export default function AdminDashboard() {
 
   function handleSignOut() {
     window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    window.sessionStorage.removeItem(ADMIN_PASSCODE_SESSION_KEY);
+    setAdminPasscode("");
     setIsUnlocked(false);
     setIsFormOpen(false);
     setEditingCollege(null);
     setStatusMessage(null);
+  }
+
+  async function handleReviewAction(
+    itemId: string,
+    action: "approve" | "reject",
+    universityName: string
+  ) {
+    setProcessingQueueId(itemId);
+    setSyncQueueError(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(
+        `/api/admin/sync-queue/${encodeURIComponent(itemId)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-passcode": adminPasscode || EXPECTED_PASSCODE,
+          },
+          body: JSON.stringify({ action }),
+        }
+      );
+
+      const json = (await response.json()) as {
+        ok?: boolean;
+        status?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setSyncQueueError(json.error || `Failed to ${action} sync item.`);
+        return;
+      }
+
+      setSyncQueueItems((prev) => prev.filter((item) => item.id !== itemId));
+      if (action === "approve") {
+        window.dispatchEvent(new CustomEvent(COLLEGES_UPDATED_EVENT));
+        setStatusMessage(
+          `Approved and applied verified update for "${universityName}".`
+        );
+      } else {
+        setStatusMessage(`Rejected sync proposal for "${universityName}".`);
+      }
+    } catch {
+      setSyncQueueError(`Network error while trying to ${action} item.`);
+    } finally {
+      setProcessingQueueId(null);
+    }
   }
 
   function handleOpenCreate() {
@@ -380,6 +505,20 @@ export default function AdminDashboard() {
           }`}
         >
           Student Enquiries ({enquiries.length})
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "sync-queue"}
+          onClick={() => setActiveTab("sync-queue")}
+          className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            activeTab === "sync-queue"
+              ? "bg-teal-700 text-white"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Sync Review Queue ({syncQueueItems.length})
         </button>
       </div>
 
@@ -653,6 +792,175 @@ export default function AdminDashboard() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Sync Review Queue */}
+      {activeTab === "sync-queue" && (
+        <div className="mt-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-600 sm:text-sm">
+              Pending official-source updates submitted via{" "}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">
+                POST /api/sync/ingest
+              </code>{" "}
+              awaiting human verification.
+            </p>
+
+            <button
+              type="button"
+              disabled={syncQueueLoading}
+              onClick={() =>
+                void loadSyncQueue(adminPasscode || EXPECTED_PASSCODE)
+              }
+              className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
+            >
+              {syncQueueLoading ? "Refreshing..." : "Refresh Queue"}
+            </button>
+          </div>
+
+          {syncQueueError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800"
+            >
+              {syncQueueError}
+            </div>
+          )}
+
+          {!syncQueueConfigured ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+              <h2 className="text-sm font-bold text-amber-950">
+                Supabase Server Credentials Not Configured
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-amber-900">
+                Set{" "}
+                <code className="rounded bg-white/80 px-1.5 py-0.5">
+                  NEXT_PUBLIC_SUPABASE_URL
+                </code>
+                ,{" "}
+                <code className="rounded bg-white/80 px-1.5 py-0.5">
+                  SUPABASE_SERVICE_ROLE_KEY
+                </code>
+                , and{" "}
+                <code className="rounded bg-white/80 px-1.5 py-0.5">
+                  SYNC_INGEST_SECRET
+                </code>{" "}
+                in your environment variables to load and review queued updates from{" "}
+                <code className="rounded bg-white/80 px-1.5 py-0.5">
+                  public.sync_queue
+                </code>
+                .
+              </p>
+            </div>
+          ) : syncQueueLoading && syncQueueItems.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+              Loading pending sync items...
+            </div>
+          ) : syncQueueItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+              <p className="text-sm font-semibold text-slate-800">
+                No pending sync items in queue
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
+                When your official-source ingestion job posts a new diff to{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-800">
+                  /api/sync/ingest
+                </code>
+                , it will appear here for approval.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {syncQueueItems.map((item) => {
+                const uni = getQueueUniversity(item);
+                const uniName = uni?.name || item.university_id;
+                const isProcessing = processingQueueId === item.id;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6"
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                            Pending Review
+                          </span>
+                          {uni?.data_confidence && (
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                              Current: {uni.data_confidence}
+                            </span>
+                          )}
+                          <span className="text-xs text-slate-500">
+                            Fetched: {formatSubmittedAt(item.fetched_at)}
+                          </span>
+                        </div>
+
+                        <h2 className="mt-2 text-lg font-bold text-slate-900">
+                          {uniName}
+                        </h2>
+
+                        <p className="mt-1 text-xs text-slate-600">
+                          Source:{" "}
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-teal-700 underline hover:text-teal-800"
+                          >
+                            {item.source_url} ↗
+                          </a>
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={() =>
+                            void handleReviewAction(item.id, "reject", uniName)
+                          }
+                          className="cursor-pointer rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={() =>
+                            void handleReviewAction(item.id, "approve", uniName)
+                          }
+                          className="cursor-pointer rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {isProcessing ? "Applying..." : "Approve & Apply"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                        Diff Summary
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-slate-800">
+                        {item.diff_summary}
+                      </p>
+                    </div>
+
+                    <div className="mt-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                        Proposed Payload
+                      </p>
+                      <pre className="mt-1.5 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-900 p-3.5 text-xs text-slate-100">
+                        {JSON.stringify(item.proposed_payload, null, 2)}
+                      </pre>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>

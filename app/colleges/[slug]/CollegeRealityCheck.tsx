@@ -6,7 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   College,
   CourseName,
-  formatINR,
+  formatFeeOrPending,
   formatVerifiedDate,
   getFirstYearResidentialTotal,
   getFullDegreeResidentialTotal,
@@ -186,9 +186,11 @@ function CollegeRealityCheckContent({
   const firstYearTotal = getFirstYearResidentialTotal(activeCourse);
   const fullDegreeTotal = getFullDegreeResidentialTotal(activeCourse);
   const dayScholarFirstYear =
-    activeCourse.annualTuition +
-    activeCourse.annualTransport +
-    activeCourse.oneTimeCharges;
+    activeCourse.annualTuition !== null
+      ? activeCourse.annualTuition +
+        (activeCourse.annualTransport ?? 0) +
+        (activeCourse.oneTimeCharges ?? 0)
+      : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
@@ -329,21 +331,21 @@ function CollegeRealityCheckContent({
                     <td className="px-4 py-3 font-medium text-slate-900">Annual Tuition</td>
                     <td className="px-4 py-3 text-slate-500">Per year</td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {formatINR(activeCourse.annualTuition)}
+                      {formatFeeOrPending(activeCourse.annualTuition)}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3 font-medium text-slate-900">Annual Hostel</td>
                     <td className="px-4 py-3 text-slate-500">Per year (residential)</td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {formatINR(activeCourse.annualHostel)}
+                      {formatFeeOrPending(activeCourse.annualHostel)}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3 font-medium text-slate-900">Annual Mess</td>
                     <td className="px-4 py-3 text-slate-500">Per year (residential)</td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {formatINR(activeCourse.annualMess)}
+                      {formatFeeOrPending(activeCourse.annualMess)}
                     </td>
                   </tr>
                   <tr className="bg-slate-50/50">
@@ -355,7 +357,7 @@ function CollegeRealityCheckContent({
                     </td>
                     <td className="px-4 py-3 text-slate-500">Optional / yr</td>
                     <td className="px-4 py-3 text-right font-medium text-slate-700">
-                      {formatINR(activeCourse.annualTransport)}
+                      {formatFeeOrPending(activeCourse.annualTransport)}
                     </td>
                   </tr>
                   <tr>
@@ -364,7 +366,7 @@ function CollegeRealityCheckContent({
                     </td>
                     <td className="px-4 py-3 text-slate-500">Year 1 admission</td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                      {formatINR(activeCourse.oneTimeCharges)}
+                      {formatFeeOrPending(activeCourse.oneTimeCharges)}
                     </td>
                   </tr>
                 </tbody>
@@ -377,7 +379,7 @@ function CollegeRealityCheckContent({
                   First-Year Out-of-Pocket Total
                 </p>
                 <p className="mt-1 text-2xl font-extrabold text-slate-900">
-                  {formatINR(firstYearTotal)}
+                  {formatFeeOrPending(firstYearTotal)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
                   Tuition + Hostel + Mess + One-Time Mandatory Charges
@@ -389,12 +391,12 @@ function CollegeRealityCheckContent({
                   Estimated Full-Degree Total ({activeCourse.durationYears} Years)
                 </p>
                 <p className="mt-1 text-2xl font-extrabold text-slate-900">
-                  {formatINR(fullDegreeTotal)}
+                  {formatFeeOrPending(fullDegreeTotal)}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
                   Day-scholar Year 1 (with Transport instead of Hostel/Mess):{" "}
                   <span className="font-semibold text-slate-800">
-                    {formatINR(dayScholarFirstYear)}
+                    {formatFeeOrPending(dayScholarFirstYear)}
                   </span>
                 </p>
               </div>

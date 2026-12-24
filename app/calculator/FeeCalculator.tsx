@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { College, CourseName, formatINR } from "@/data/colleges";
+import { College, CourseName, formatFeeOrPending, formatINR } from "@/data/colleges";
 import { useColleges } from "@/lib/useCollegeStore";
 
 interface FeeCalculatorProps {
@@ -89,8 +89,12 @@ export default function FeeCalculator({
     setWaiverPercent(0);
   }
 
-  // Real-time itemized math
-  const grossAnnualTuition = selectedCourse.annualTuition;
+  // Real-time itemized math (treat unverified NULL fees as 0 in interactive estimator with warning)
+  const hasPendingFees =
+    selectedCourse.annualTuition === null ||
+    selectedCourse.annualHostel === null ||
+    selectedCourse.annualMess === null;
+  const grossAnnualTuition = selectedCourse.annualTuition ?? 0;
   const annualScholarshipDiscount = Math.round(
     (grossAnnualTuition * waiverPercent) / 100
   );
@@ -98,14 +102,14 @@ export default function FeeCalculator({
 
   const annualHostelAndMess =
     accommodationMode === "hostel-mess"
-      ? selectedCourse.annualHostel + selectedCourse.annualMess
+      ? (selectedCourse.annualHostel ?? 0) + (selectedCourse.annualMess ?? 0)
       : monthlyPgEstimate * 12;
 
   const annualTransportCost = includeTransport
-    ? selectedCourse.annualTransport
+    ? (selectedCourse.annualTransport ?? 0)
     : 0;
 
-  const oneTimeCharges = selectedCourse.oneTimeCharges;
+  const oneTimeCharges = selectedCourse.oneTimeCharges ?? 0;
 
   const year1Total =
     netAnnualTuition +
@@ -233,8 +237,8 @@ export default function FeeCalculator({
                   Hostel + Mess (Included)
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Adds {formatINR(selectedCourse.annualHostel)} hostel +{" "}
-                  {formatINR(selectedCourse.annualMess)} mess / yr
+                  Adds {formatFeeOrPending(selectedCourse.annualHostel)} hostel +{" "}
+                  {formatFeeOrPending(selectedCourse.annualMess)} mess / yr
                 </p>
               </button>
 
@@ -314,7 +318,7 @@ export default function FeeCalculator({
                   Include College Transport
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Adds {formatINR(selectedCourse.annualTransport)} / yr bus fee
+                  Adds {formatFeeOrPending(selectedCourse.annualTransport)} / yr bus fee
                 </p>
               </button>
             </div>
@@ -391,6 +395,13 @@ export default function FeeCalculator({
             <h2 className="mt-3 text-lg font-bold text-slate-900">
               {selectedCollege.name}
             </h2>
+
+            {hasPendingFees && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                Some official fee fields for this institution are still{" "}
+                <strong>Pending verification</strong> and default to ₹0 in this estimate.
+              </div>
+            )}
 
             {/* Headline Totals */}
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">

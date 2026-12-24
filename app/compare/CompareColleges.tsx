@@ -6,6 +6,7 @@ import {
   College,
   CourseName,
   CourseOffering,
+  formatFeeOrPending,
   formatINR,
   formatVerifiedDate,
   getFirstYearResidentialTotal,
@@ -443,7 +444,7 @@ export default function CompareColleges({
                       key={college.slug}
                       className="border-l border-slate-200 px-4 py-3.5 font-semibold text-slate-900 sm:px-5"
                     >
-                      {course ? formatINR(course.annualTuition) : "—"}
+                      {course ? formatFeeOrPending(course.annualTuition) : "—"}
                     </td>
                   ))}
                 </tr>
@@ -459,15 +460,24 @@ export default function CompareColleges({
                       className="border-l border-slate-200 px-4 py-3.5 sm:px-5"
                     >
                       {course ? (
-                        <div>
-                          <span className="font-semibold text-slate-900">
-                            {formatINR(course.annualHostel + course.annualMess)}
+                        course.annualHostel !== null || course.annualMess !== null ? (
+                          <div>
+                            <span className="font-semibold text-slate-900">
+                              {formatINR(
+                                (course.annualHostel ?? 0) +
+                                  (course.annualMess ?? 0)
+                              )}
+                            </span>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              Hostel {formatFeeOrPending(course.annualHostel)} + Mess{" "}
+                              {formatFeeOrPending(course.annualMess)}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs font-medium text-amber-800">
+                            Pending verification
                           </span>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            Hostel {formatINR(course.annualHostel)} + Mess{" "}
-                            {formatINR(course.annualMess)}
-                          </p>
-                        </div>
+                        )
                       ) : (
                         "—"
                       )}
@@ -485,7 +495,7 @@ export default function CompareColleges({
                       key={college.slug}
                       className="border-l border-slate-200 px-4 py-3.5 font-medium text-slate-800 sm:px-5"
                     >
-                      {course ? formatINR(course.oneTimeCharges) : "—"}
+                      {course ? formatFeeOrPending(course.oneTimeCharges) : "—"}
                     </td>
                   ))}
                 </tr>
@@ -517,7 +527,9 @@ export default function CompareColleges({
                             )}
                           </div>
                         ) : (
-                          "—"
+                          <span className="text-xs font-semibold text-amber-800">
+                            Pending verification
+                          </span>
                         )}
                       </td>
                     );
@@ -557,7 +569,9 @@ export default function CompareColleges({
                               </p>
                             </div>
                           ) : (
-                            "—"
+                            <span className="text-xs font-semibold text-amber-800">
+                              Pending verification
+                            </span>
                           )}
                         </td>
                       );

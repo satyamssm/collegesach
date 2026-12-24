@@ -39,6 +39,7 @@ const VALID_CONFIDENCE = new Set<DataConfidence>([
   "Needs Official Check",
   "Partially Verified",
   "Officially Verified",
+  "Verified",
 ]);
 
 const VALID_COURSES = new Set<CourseName>(["MCA", "BCA", "B.Tech", "MBA"]);
@@ -98,11 +99,11 @@ function mapUniversityRowToCollege(row: UniversityJoinedRow): College {
       return {
         courseName: mapCourseName(program?.code ?? "B.Tech"),
         durationYears: Number(program?.duration_years ?? 3),
-        annualTuition: Number(offering.tuition_annual ?? 0),
-        annualHostel: Number(offering.hostel_annual ?? 0),
-        annualMess: Number(offering.mess_annual ?? 0),
-        annualTransport: Number(offering.transport_annual ?? 0),
-        oneTimeCharges: Number(offering.one_time_charges ?? 0),
+        annualTuition: toNullableNumber(offering.tuition_annual),
+        annualHostel: toNullableNumber(offering.hostel_annual),
+        annualMess: toNullableNumber(offering.mess_annual),
+        annualTransport: toNullableNumber(offering.transport_annual),
+        oneTimeCharges: toNullableNumber(offering.one_time_charges),
         eligibility: offering.eligibility || "",
         medianPackageLPA: toNullableNumber(offering.median_ctc),
         averagePackageLPA: toNullableNumber(offering.average_ctc),
@@ -273,14 +274,17 @@ export function getCollegeBySlug(slug: string): College | null {
   return colleges.find((college) => college.slug === slug) ?? null;
 }
 
-export async function fetchAllColleges(): Promise<College[]> {
+export async function fetchCatalogWithStatus(): Promise<{
+  colleges: College[];
+  isSampleFallback: boolean;
+}> {
   if (!isSupabaseConfigured()) {
-    return getAllColleges();
+    return { colleges: getAllColleges(), isSampleFallback: true };
   }
 
   const client = createBrowserSupabaseClient();
   if (!client) {
-    return getAllColleges();
+    return { colleges: getAllColleges(), isSampleFallback: true };
   }
 
   try {
@@ -290,15 +294,26 @@ export async function fetchAllColleges(): Promise<College[]> {
       .order("last_verified_at", { ascending: false });
 
     if (error || !data || data.length === 0) {
-      return getAllColleges();
+      return { colleges: getAllColleges(), isSampleFallback: true };
     }
 
-    return (data as unknown as UniversityJoinedRow[])
+    const mapped = (data as unknown as UniversityJoinedRow[])
       .map(mapUniversityRowToCollege)
       .filter((college) => college.courses.length > 0);
+
+    if (mapped.length === 0) {
+      return { colleges: getAllColleges(), isSampleFallback: true };
+    }
+
+    return { colleges: mapped, isSampleFallback: false };
   } catch {
-    return getAllColleges();
+    return { colleges: getAllColleges(), isSampleFallback: true };
   }
+}
+
+export async function fetchAllColleges(): Promise<College[]> {
+  const { colleges } = await fetchCatalogWithStatus();
+  return colleges;
 }
 
 export async function fetchCollegeBySlug(

@@ -15,7 +15,7 @@ create table if not exists public.universities (
   source_type text not null default 'Official Disclosure',
   reality_check_summary text not null default '',
   data_confidence text not null default 'Sample Placeholder'
-    check (data_confidence in ('Sample Placeholder', 'Needs Official Check', 'Partially Verified', 'Officially Verified')),
+    check (data_confidence in ('Sample Placeholder', 'Needs Official Check', 'Partially Verified', 'Officially Verified', 'Verified')),
   last_verified_at timestamptz,
   created_at timestamptz not null default now()
 );

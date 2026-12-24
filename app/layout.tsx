@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { fetchCatalogWithStatus } from "@/lib/collegeStore";
 import Navbar from "./components/Navbar";
 import "./globals.css";
 
@@ -21,29 +22,48 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { isSampleFallback } = await fetchCatalogWithStatus();
+
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col overflow-x-hidden bg-slate-50 text-slate-900">
-        {/* Top Development Notice Banner */}
-        <div
-          role="region"
-          aria-label="Development notice"
-          className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 sm:text-sm"
-        >
-          <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
-            />
-            Preview Build: Sample data is displayed for layout testing. No real college fees or
-            placement claims are fabricated.
-          </span>
-        </div>
+        {/* Top Development / Data Source Notice Banner */}
+        {isSampleFallback ? (
+          <div
+            role="region"
+            aria-label="Development notice"
+            className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 sm:text-sm"
+          >
+            <span className="inline-flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
+              />
+              Preview Build (Sample Fallback Mode): Sample data is displayed for layout testing. No
+              real college fees or placement claims are fabricated.
+            </span>
+          </div>
+        ) : (
+          <div
+            role="region"
+            aria-label="Live catalog status"
+            className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-xs font-medium text-emerald-900 sm:text-sm"
+          >
+            <span className="inline-flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+              />
+              Live Catalog Mode: Connected to Supabase. Check each institution&apos;s verification
+              badge and last-verified date before deciding.
+            </span>
+          </div>
+        )}
 
         <Navbar />
 

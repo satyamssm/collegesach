@@ -36,6 +36,7 @@ const CONFIDENCE_OPTIONS: DataConfidence[] = [
   "Needs Official Check",
   "Partially Verified",
   "Officially Verified",
+  "Verified",
 ];
 
 const COURSE_OPTIONS: CourseName[] = ["MCA", "BCA", "B.Tech", "MBA"];
@@ -241,11 +242,13 @@ export default function CollegeEditorForm({
       courses: courses.map((c) => ({
         ...c,
         durationYears: Math.max(1, Number(c.durationYears) || 1),
-        annualTuition: Math.max(0, Number(c.annualTuition) || 0),
-        annualHostel: Math.max(0, Number(c.annualHostel) || 0),
-        annualMess: Math.max(0, Number(c.annualMess) || 0),
-        annualTransport: Math.max(0, Number(c.annualTransport) || 0),
-        oneTimeCharges: Math.max(0, Number(c.oneTimeCharges) || 0),
+        annualTuition: c.annualTuition === null ? null : Math.max(0, Number(c.annualTuition) || 0),
+        annualHostel: c.annualHostel === null ? null : Math.max(0, Number(c.annualHostel) || 0),
+        annualMess: c.annualMess === null ? null : Math.max(0, Number(c.annualMess) || 0),
+        annualTransport:
+          c.annualTransport === null ? null : Math.max(0, Number(c.annualTransport) || 0),
+        oneTimeCharges:
+          c.oneTimeCharges === null ? null : Math.max(0, Number(c.oneTimeCharges) || 0),
         eligibility: c.eligibility.trim() || "Refer to institutional prospectus.",
         placementDenominatorNote:
           c.placementDenominatorNote.trim() ||
@@ -595,12 +598,13 @@ export default function CollegeEditorForm({
                   <input
                     type="number"
                     min={0}
-                    value={course.annualTuition}
+                    value={course.annualTuition ?? ""}
                     onChange={(e) =>
                       updateCourse(idx, {
-                        annualTuition: Number(e.target.value) || 0,
+                        annualTuition: parseNullableNumber(e.target.value),
                       })
                     }
+                    placeholder="Pending verification"
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 </div>
@@ -612,12 +616,13 @@ export default function CollegeEditorForm({
                   <input
                     type="number"
                     min={0}
-                    value={course.annualHostel}
+                    value={course.annualHostel ?? ""}
                     onChange={(e) =>
                       updateCourse(idx, {
-                        annualHostel: Number(e.target.value) || 0,
+                        annualHostel: parseNullableNumber(e.target.value),
                       })
                     }
+                    placeholder="Pending verification"
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 </div>
@@ -629,12 +634,13 @@ export default function CollegeEditorForm({
                   <input
                     type="number"
                     min={0}
-                    value={course.annualMess}
+                    value={course.annualMess ?? ""}
                     onChange={(e) =>
                       updateCourse(idx, {
-                        annualMess: Number(e.target.value) || 0,
+                        annualMess: parseNullableNumber(e.target.value),
                       })
                     }
+                    placeholder="Pending verification"
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 </div>
@@ -646,12 +652,13 @@ export default function CollegeEditorForm({
                   <input
                     type="number"
                     min={0}
-                    value={course.annualTransport}
+                    value={course.annualTransport ?? ""}
                     onChange={(e) =>
                       updateCourse(idx, {
-                        annualTransport: Number(e.target.value) || 0,
+                        annualTransport: parseNullableNumber(e.target.value),
                       })
                     }
+                    placeholder="Pending verification"
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 </div>
@@ -663,12 +670,13 @@ export default function CollegeEditorForm({
                   <input
                     type="number"
                     min={0}
-                    value={course.oneTimeCharges}
+                    value={course.oneTimeCharges ?? ""}
                     onChange={(e) =>
                       updateCourse(idx, {
-                        oneTimeCharges: Number(e.target.value) || 0,
+                        oneTimeCharges: parseNullableNumber(e.target.value),
                       })
                     }
+                    placeholder="Pending verification"
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                   />
                 </div>

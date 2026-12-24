@@ -8,16 +8,17 @@ export type DataConfidence =
   | "Sample Placeholder"
   | "Needs Official Check"
   | "Partially Verified"
-  | "Officially Verified";
+  | "Officially Verified"
+  | "Verified";
 
 export interface CourseOffering {
   courseName: CourseName;
   durationYears: number;
-  annualTuition: number;
-  annualHostel: number;
-  annualMess: number;
-  annualTransport: number;
-  oneTimeCharges: number;
+  annualTuition: number | null;
+  annualHostel: number | null;
+  annualMess: number | null;
+  annualTransport: number | null;
+  oneTimeCharges: number | null;
   eligibility: string;
   medianPackageLPA: number | null;
   averagePackageLPA: number | null;
@@ -50,17 +51,19 @@ export interface College {
   realityCheckSummary: string;
 }
 
-export function getAmortizedOneTime(course: CourseOffering): number {
+export function getAmortizedOneTime(course: CourseOffering): number | null {
+  if (course.oneTimeCharges === null) return null;
   if (course.durationYears <= 0) return course.oneTimeCharges;
   return Math.round(course.oneTimeCharges / course.durationYears);
 }
 
-export function getTotalAnnualCost(course: CourseOffering): number {
+export function getTotalAnnualCost(course: CourseOffering): number | null {
+  if (course.annualTuition === null) return null;
   return (
     course.annualTuition +
-    course.annualHostel +
-    course.annualMess +
-    getAmortizedOneTime(course)
+    (course.annualHostel ?? 0) +
+    (course.annualMess ?? 0) +
+    (getAmortizedOneTime(course) ?? 0)
   );
 }
 
@@ -72,20 +75,29 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
-export function getFirstYearResidentialTotal(course: CourseOffering): number {
+export function formatFeeOrPending(amount: number | null): string {
+  if (amount === null) return "Pending verification";
+  return formatINR(amount);
+}
+
+export function getFirstYearResidentialTotal(course: CourseOffering): number | null {
+  if (course.annualTuition === null) return null;
   return (
     course.annualTuition +
-    course.annualHostel +
-    course.annualMess +
-    course.oneTimeCharges
+    (course.annualHostel ?? 0) +
+    (course.annualMess ?? 0) +
+    (course.oneTimeCharges ?? 0)
   );
 }
 
-export function getFullDegreeResidentialTotal(course: CourseOffering): number {
+export function getFullDegreeResidentialTotal(course: CourseOffering): number | null {
+  if (course.annualTuition === null) return null;
   return (
-    (course.annualTuition + course.annualHostel + course.annualMess) *
+    (course.annualTuition +
+      (course.annualHostel ?? 0) +
+      (course.annualMess ?? 0)) *
       course.durationYears +
-    course.oneTimeCharges
+    (course.oneTimeCharges ?? 0)
   );
 }
 

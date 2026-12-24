@@ -7,7 +7,7 @@ import {
   CourseName,
   CourseOffering,
   RegionState,
-  formatINR,
+  formatFeeOrPending,
   formatVerifiedDate,
   getAmortizedOneTime,
   getTotalAnnualCost,
@@ -60,15 +60,21 @@ function resolveDisplayedCourse(
   if (courseFilter !== "All") {
     const match = college.courses.find((c) => c.courseName === courseFilter);
     if (!match) return null;
-    if (maxCostLimit !== null && getTotalAnnualCost(match) > maxCostLimit) {
-      return null;
+    if (maxCostLimit !== null) {
+      const cost = getTotalAnnualCost(match);
+      if (cost === null || cost > maxCostLimit) {
+        return null;
+      }
     }
     return match;
   }
 
   const eligibleCourses =
     maxCostLimit !== null
-      ? college.courses.filter((c) => getTotalAnnualCost(c) <= maxCostLimit)
+      ? college.courses.filter((c) => {
+          const cost = getTotalAnnualCost(c);
+          return cost !== null && cost <= maxCostLimit;
+        })
       : college.courses;
 
   if (eligibleCourses.length === 0) return null;
@@ -172,14 +178,16 @@ export default function CollegeDirectory({
       .filter((item): item is NonNullable<typeof item> => item !== null);
 
     matched.sort((a, b) => {
+      const aCost = a.totalAnnualCost ?? Number.MAX_SAFE_INTEGER;
+      const bCost = b.totalAnnualCost ?? Number.MAX_SAFE_INTEGER;
       if (sortBy === "cost-asc") {
-        return a.totalAnnualCost - b.totalAnnualCost;
+        return aCost - bCost;
       }
       if (sortBy === "median-desc") {
         const aMedian = a.activeCourse.medianPackageLPA ?? -1;
         const bMedian = b.activeCourse.medianPackageLPA ?? -1;
         if (bMedian !== aMedian) return bMedian - aMedian;
-        return a.totalAnnualCost - b.totalAnnualCost;
+        return aCost - bCost;
       }
       // verified-desc
       return b.college.lastVerifiedDate.localeCompare(a.college.lastVerifiedDate);
@@ -471,8 +479,10 @@ export default function CollegeDirectory({
                       const isSelected = course.courseName === activeCourse.courseName;
                       const isDisabled =
                         courseFilter !== "All" && course.courseName !== courseFilter;
+                      const courseCost = getTotalAnnualCost(course);
                       const exceedsCost =
-                        maxCostLimit !== null && getTotalAnnualCost(course) > maxCostLimit;
+                        maxCostLimit !== null &&
+                        (courseCost === null || courseCost > maxCostLimit);
 
                       return (
                         <button
@@ -507,28 +517,47 @@ export default function CollegeDirectory({
                         Real Total Annual Cost ({activeCourse.courseName})
                       </p>
                       <p className="mt-1 text-2xl font-extrabold text-slate-900">
-                        {formatINR(totalAnnualCost)}
-                        <span className="text-xs font-medium text-slate-500"> / yr</span>
+                        {totalAnnualCost !== null ? (
+                          <>
+                            {formatFeeOrPending(totalAnnualCost)}
+                            <span className="text-xs font-medium text-slate-500"> / yr</span>
+                          </>
+                        ) : (
+                          <span className="text-base font-bold text-amber-800">
+                            Pending verification
+                          </span>
+                        )}
                       </p>
                       <dl className="mt-2.5 space-y-1 border-t border-emerald-200/70 pt-2 text-xs text-slate-700">
                         <div className="flex justify-between">
                           <dt className="text-slate-600">Tuition</dt>
-                          <dd className="font-medium">{formatINR(activeCourse.annualTuition)}</dd>
+                          <dd className="font-medium">
+                            {formatFeeOrPending(activeCourse.annualTuition)}
+                          </dd>
                         </div>
                         <div className="flex justify-between">
                           <dt className="text-slate-600">Hostel</dt>
-                          <dd className="font-medium">{formatINR(activeCourse.annualHostel)}</dd>
+                          <dd className="font-medium">
+                            {formatFeeOrPending(activeCourse.annualHostel)}
+                          </dd>
                         </div>
                         <div className="flex justify-between">
                           <dt className="text-slate-600">Mess</dt>
-                          <dd className="font-medium">{formatINR(activeCourse.annualMess)}</dd>
+                          <dd className="font-medium">
+                            {formatFeeOrPending(activeCourse.annualMess)}
+                          </dd>
                         </div>
                         <div className="flex justify-between">
                           <dt className="text-slate-600">
-                            One-time ({formatINR(activeCourse.oneTimeCharges)} ÷{" "}
-                            {activeCourse.durationYears}y)
+                            One-time (
+                            {activeCourse.oneTimeCharges !== null
+                              ? `${formatFeeOrPending(activeCourse.oneTimeCharges)} ÷ ${activeCourse.durationYears}y`
+                              : "Pending"}
+                            )
                           </dt>
-                          <dd className="font-medium">{formatINR(amortizedOneTime)}</dd>
+                          <dd className="font-medium">
+                            {formatFeeOrPending(amortizedOneTime)}
+                          </dd>
                         </div>
                       </dl>
                     </div>
